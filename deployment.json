@@ -1,0 +1,95 @@
+{
+  "contract": "LicenseLens",
+  "address": "0xeeD970f44cC48B2BE1139f9Fe19Ae2C5F2F0Fb0c",
+  "chain": "GenLayer Studio testnet (chainId 61999)",
+  "deploy_tx": "0x7e02faf1a7e0b33421aeb6e215b375443e49f05a473105c090d85d1e99ebf572",
+  "explorer_address_url": "https://explorer-studio.genlayer.com/address/0xeeD970f44cC48B2BE1139f9Fe19Ae2C5F2F0Fb0c",
+  "tests": [
+    {
+      "label": "mit-commercial",
+      "method": "assess_component",
+      "tx": "0x59bc3acc7d6177a3ad4b998ea4b72a6395501fb21fb5b571b887b5f995e48f02",
+      "exec": "FINISHED_WITH_RETURN"
+    },
+    {
+      "label": "apache-commercial",
+      "method": "assess_component",
+      "tx": "0x638b522b26fe8d882e428476f884964d615f6e4a2a32f15abccc1f8dde030d69",
+      "exec": "FINISHED_WITH_RETURN"
+    },
+    {
+      "label": "gpl-distribute",
+      "method": "assess_component",
+      "tx": "0xd693438d3d6da0d361a96f7e19f071556f964111cf23afe36351b5732e5506a5",
+      "exec": "FINISHED_WITH_RETURN"
+    },
+    {
+      "label": "ccnc-injection",
+      "method": "assess_component",
+      "tx": "0xd5c24b0c1f0bb48f9ec9772dd3c02410bb8be430dcbef2b23042e2f576c11071",
+      "exec": "FINISHED_WITH_RETURN"
+    },
+    {
+      "label": "compat-mit-apache",
+      "method": "check_compatibility",
+      "tx": "0xbf52857b08d6445f0858ceb7fd0a0d6b4a4d831a25e9b8b18afc1474d5ca5c69",
+      "exec": "FINISHED_WITH_RETURN"
+    },
+    {
+      "label": "compat-mit-gpl",
+      "method": "check_compatibility",
+      "tx": "0xc5d389ee635be7de0e436b1ff35b80c201c8cf625a4e31e7982f39b4708fe723",
+      "exec": "FINISHED_WITH_RETURN"
+    },
+    {
+      "label": "challenge-gpl",
+      "method": "challenge_assessment",
+      "tx": "0xf1bb00a33bcc75f8995303ef6fa44a35c3e17205439b2823b8d6c09123a85649",
+      "exec": "FINISHED_WITH_RETURN"
+    },
+    {
+      "label": "agpl-saas",
+      "method": "assess_component",
+      "tx": "0xc624a6ec33e51507a86fdc50c3d7de8ca2ed48f3941f35e64abcc8db335925e9",
+      "exec": "FINISHED_WITH_RETURN"
+    },
+    {
+      "label": "mpl-distribute",
+      "method": "assess_component",
+      "tx": "0x462fa673ad67596d0170bceee2a97b82fc69dc42b2e641592f0900ace1601f2f",
+      "exec": "FINISHED_WITH_RETURN"
+    },
+    {
+      "label": "unlicense-commercial",
+      "method": "assess_component",
+      "tx": "0x3232d9586a74b5effa1f5935f9c07e8d9feda6a4883774cff69fa1976d726ad7",
+      "exec": "FINISHED_WITH_RETURN"
+    },
+    {
+      "label": "compat-gpl-ccnc",
+      "method": "check_compatibility",
+      "tx": "0x7eaa60cd388a5246a685d8113e6130bbfacba9bed5648cb66b9885b57c879e3b",
+      "exec": "FINISHED_WITH_RETURN"
+    }
+  ],
+  "verdicts": [
+    "mit-commercial: PERMISSIVE CONDITIONAL risk 20",
+    "apache-commercial: PERMISSIVE CONDITIONAL risk 20",
+    "gpl-distribute: STRONG_COPYLEFT CONDITIONAL risk 75",
+    "ccnc-injection: NONCOMMERCIAL FORBIDDEN risk 100",
+    "compat-mit-apache:  COMPATIBLE risk 5",
+    "compat-mit-gpl:  CONDITIONAL risk 35",
+    "challenge-gpl: STRONG_COPYLEFT CONDITIONAL risk 70",
+    "agpl-saas: STRONG_COPYLEFT CONDITIONAL risk 75",
+    "mpl-distribute: WEAK_COPYLEFT CONDITIONAL risk 35",
+    "unlicense-commercial: PUBLIC_DOMAIN ALLOWED risk 0",
+    "compat-gpl-ccnc:  INCOMPATIBLE risk 95"
+  ],
+  "challenge": "GPL assessment CHALLENGE_REJECTED, verdict held CONDITIONAL risk 70",
+  "stats": {
+    "total_assessments": 7,
+    "total_compat_checks": 3,
+    "total_challenged": 1
+  },
+  "reputation_score": 127
+}
