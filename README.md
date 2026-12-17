@@ -13,7 +13,12 @@ the intended distribution, and which obligations survive the merge?
 LicenseLens answers both questions on-chain, fetching the license text live
 inside a non-deterministic block. Validators must independently reproduce
 each verdict (same verdict and family, risk within 25 points) before it is
-accepted, so no single model run decides.
+accepted. Distribution duties are canonical `duty_codes` (NOTICE,
+ATTRIBUTION, SOURCE_DISCLOSURE, SAME_LICENSE, NETWORK_SOURCE_OFFER,
+FILE_LEVEL_SOURCE, PATENT_NOTICE, TRADEMARK_RESTRICTION,
+NONCOMMERCIAL_ONLY, NO_ADDITIONAL_RESTRICTIONS), not just free text: a
+CONDITIONAL result is stored only when validators agree on the exact duty
+set, so a notice-only leader result cannot omit SOURCE_DISCLOSURE.
 
 ## Lifecycle
 
@@ -46,13 +51,13 @@ validation rejects non-https, localhost, `.local`, and IP-literal hosts.
 
 ## Deployment (GenLayer Studio testnet, chainId 61999)
 
-- Contract: `0xeeD970f44cC48B2BE1139f9Fe19Ae2C5F2F0Fb0c`
-- Explorer: https://explorer-studio.genlayer.com/address/0xeeD970f44cC48B2BE1139f9Fe19Ae2C5F2F0Fb0c
-- Deploy tx: `0x7e02faf1a7e0b33421aeb6e215b375443e49f05a473105c090d85d1e99ebf572`
+- Contract: `0xff424e8c891a27d400027c89df04290845af6d58`
+- Explorer: https://explorer-studio.genlayer.com/address/0xff424e8c891a27d400027c89df04290845af6d58
+- Deploy tx: `0xcbc5a2c3afe2a5aef7afbe6dadff59f1a1fc66a59412038542a76ebffdd04a72`
 
-Test results are recorded in `test_results.json`; see `deployment.json` for
-the summary. Reproduce with `test_licenselens.py` (requires a funded Studio
-wallet key file; test GEN only).
+Corrected v3 test results are recorded in `test_results_v3.json`; see
+`deployment.json` for the summary and steward-fix note. Reproduce with
+`test_licenselens_v3.py` (requires a funded Studio wallet key file; test GEN only).
 
 ## Design notes / limitations
 
@@ -82,6 +87,12 @@ wallet key file; test GEN only).
 | Compatibility MIT + GPL-3.0, distribute | CONDITIONAL (whole work GPL-3.0) | 35 |
 | Compatibility GPL-3.0 + CC-BY-NC, commercial | INCOMPATIBLE | 95 |
 | Challenge to the GPL verdict | CHALLENGE_REJECTED, verdict held CONDITIONAL | 70 |
+
+Corrected v3 live run: all 11 writes FINISHED_WITH_RETURN / MAJORITY_AGREE.
+Steward case MIT + GPL-3.0 distribute = CONDITIONAL risk 20 with duty_codes
+[NOTICE, SOURCE_DISCLOSURE, SAME_LICENSE, NO_ADDITIONAL_RESTRICTIONS].
+GPL assess/challenge likewise store SOURCE_DISCLOSURE; AGPL adds
+NETWORK_SOURCE_OFFER; MPL is [NOTICE, FILE_LEVEL_SOURCE].
 
 Final on-chain stats: 7 assessments, 3 compatibility checks, 1 challenge,
 submitter reputation 127.

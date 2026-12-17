@@ -28,7 +28,13 @@ LicenseLens answers both questions on-chain:
 
 Every verdict is produced inside a non-deterministic block and validators
 must independently reproduce it (same verdict and family, risk within 25
-points) before it is accepted, so no single model run decides.
+points, and, for CONDITIONAL, the exact same canonical duty-code set)
+so no single model run decides. In particular a CONDITIONAL result is
+never stored unless leader and validator agree on every distribution duty:
+free-text obligations are explanatory only, while duty_codes (NOTICE,
+ATTRIBUTION, SOURCE_DISCLOSURE, SAME_LICENSE, NETWORK_SOURCE_OFFER,
+FILE_LEVEL_SOURCE, PATENT_NOTICE, TRADEMARK_RESTRICTION, NONCOMMERCIAL_ONLY,
+NO_ADDITIONAL_RESTRICTIONS) are the canonical, comparable record.
 
 Anti prompt-injection: fetched license text and user text reach the model
 only as escaped JSON data, and the prompt treats them as untrusted data,
@@ -53,6 +59,13 @@ MAX_TEXT_BYTES = 1000
 MAX_URL_BYTES = 500
 MAX_PAGE_CHARS = 6000
 MAX_OBLIGATIONS = 6
+# Canonical distribution-duty codes. Free-text obligations explain these to
+# humans; validators compare this exact set, so a leader cannot omit e.g.
+# SOURCE_DISCLOSURE and store a notice-only CONDITIONAL result.
+DUTY_CODES = ("NOTICE", "ATTRIBUTION", "SOURCE_DISCLOSURE", "SAME_LICENSE",
+              "NETWORK_SOURCE_OFFER", "FILE_LEVEL_SOURCE", "PATENT_NOTICE",
+              "TRADEMARK_RESTRICTION", "NONCOMMERCIAL_ONLY",
+              "NO_ADDITIONAL_RESTRICTIONS")
 START_SCORE = 100
 
 ASSESS_PROMPT = """You are a strict open-source license analyst. Decide whether the INTENDED USE of a software component is permitted by the LICENSE TEXT provided.
@@ -84,8 +97,28 @@ Verdicts for the intended use:
 - FORBIDDEN: the license prohibits this use.
 - UNCLEAR: text insufficient or not a license.
 
+Canonical duty codes (duty_codes): choose EVERY code that applies, no synonyms, no duplicates:
+- NOTICE: keep copyright/license notices.
+- ATTRIBUTION: credit the author/project as required.
+- SOURCE_DISCLOSURE: provide/offer corresponding source of the distributed work or derivative.
+- SAME_LICENSE: distribute the work/derivative under the same license.
+- NETWORK_SOURCE_OFFER: offer source to network users (AGPL-style).
+- FILE_LEVEL_SOURCE: keep covered files under the license and provide their source (MPL/EPL/LGPL-style).
+- PATENT_NOTICE: preserve patent notices / patent-license conditions.
+- TRADEMARK_RESTRICTION: no trademark rights / restricted name use.
+- NONCOMMERCIAL_ONLY: use/distribution must remain noncommercial.
+- NO_ADDITIONAL_RESTRICTIONS: must not impose further restrictions on recipients.
+Rules: CONDITIONAL requires a non-empty duty_codes list containing every material duty. Use these canonical sets exactly, so validators can reproduce them:
+- MIT/BSD/ISC permissive: [NOTICE].
+- Apache-2.0: [NOTICE, ATTRIBUTION, PATENT_NOTICE, TRADEMARK_RESTRICTION].
+- GPL strong copyleft distribution: [NOTICE, SOURCE_DISCLOSURE, SAME_LICENSE, NO_ADDITIONAL_RESTRICTIONS]. Do NOT add PATENT_NOTICE, TRADEMARK_RESTRICTION, ATTRIBUTION, or FILE_LEVEL_SOURCE for GPL/AGPL.
+- AGPL network/SaaS: [NOTICE, SOURCE_DISCLOSURE, SAME_LICENSE, NETWORK_SOURCE_OFFER, NO_ADDITIONAL_RESTRICTIONS].
+- MPL/EPL/LGPL weak copyleft: [NOTICE, FILE_LEVEL_SOURCE]. Do NOT add patent/trademark codes for weak copyleft.
+- CC-BY-NC forbidden commercial use: [NONCOMMERCIAL_ONLY]. Public domain/Unlicense allowed: [].
+FORBIDDEN/UNCLEAR may list the blocking duty codes, or [] if none applies. The free-text obligations must explain exactly the duty_codes chosen, no extra or missing duties.
+
 Reply with JSON only, no other text:
-{{"family": "PERMISSIVE" | "WEAK_COPYLEFT" | "STRONG_COPYLEFT" | "NONCOMMERCIAL" | "PROPRIETARY" | "PUBLIC_DOMAIN" | "UNKNOWN", "verdict": "ALLOWED" | "CONDITIONAL" | "FORBIDDEN" | "UNCLEAR", "risk": 0-100, "obligations": ["short duty", "..."], "reason": "one or two sentences citing the license terms"}}"""
+{{"family": "PERMISSIVE" | "WEAK_COPYLEFT" | "STRONG_COPYLEFT" | "NONCOMMERCIAL" | "PROPRIETARY" | "PUBLIC_DOMAIN" | "UNKNOWN", "verdict": "ALLOWED" | "CONDITIONAL" | "FORBIDDEN" | "UNCLEAR", "risk": 0-100, "duty_codes": ["NOTICE"], "obligations": ["short duty", "..."], "reason": "one or two sentences citing the license terms"}}"""
 
 COMPAT_PROMPT = """You are a strict open-source license analyst. Decide whether two software components may be COMBINED and distributed together under their LICENSE TEXTS for the DISTRIBUTION mode given.
 
@@ -107,8 +140,17 @@ Verdicts:
 - INCOMPATIBLE: terms conflict for this distribution.
 - UNCLEAR: texts insufficient to decide.
 
+Canonical duty codes (duty_codes): choose EVERY code that applies to the combined distribution, no synonyms, no duplicates:
+- NOTICE, ATTRIBUTION, SOURCE_DISCLOSURE, SAME_LICENSE, NETWORK_SOURCE_OFFER, FILE_LEVEL_SOURCE, PATENT_NOTICE, TRADEMARK_RESTRICTION, NONCOMMERCIAL_ONLY, NO_ADDITIONAL_RESTRICTIONS (same meanings as standard license duties).
+Rules: CONDITIONAL requires a non-empty duty_codes list containing every material merged duty. If either license requires source disclosure for this distribution, SOURCE_DISCLOSURE is mandatory; a notice-only answer is wrong. Use canonical sets exactly:
+- Pair containing GPL distributed together: [NOTICE, SOURCE_DISCLOSURE, SAME_LICENSE, NO_ADDITIONAL_RESTRICTIONS].
+- Pair containing AGPL network use: add NETWORK_SOURCE_OFFER to the GPL set.
+- Weak-copyleft-only pair: [NOTICE, FILE_LEVEL_SOURCE].
+- Apache-2.0 in a permissive pair: [NOTICE, ATTRIBUTION, PATENT_NOTICE, TRADEMARK_RESTRICTION].
+Do NOT add PATENT_NOTICE/TRADEMARK_RESTRICTION/ATTRIBUTION for GPL/AGPL/MPL duties. The free-text obligations must explain exactly the duty_codes chosen, no extra or missing duties.
+
 Reply with JSON only, no other text:
-{{"verdict": "COMPATIBLE" | "CONDITIONAL" | "INCOMPATIBLE" | "UNCLEAR", "risk": 0-100, "obligations": ["short merged duty", "..."], "conflicts": ["short conflict point", "..."], "reason": "one or two sentences citing both licenses"}}"""
+{{"verdict": "COMPATIBLE" | "CONDITIONAL" | "INCOMPATIBLE" | "UNCLEAR", "risk": 0-100, "duty_codes": ["NOTICE"], "obligations": ["short merged duty", "..."], "conflicts": ["short conflict point", "..."], "reason": "one or two sentences citing both licenses"}}"""
 
 
 def _now() -> int:
@@ -167,6 +209,75 @@ def _clean_list(value) -> list:
     return out
 
 
+def _clean_duty_codes(value, verdict: str) -> list:
+    """Validate/normalize canonical duty codes; CONDITIONAL must carry duties."""
+    if not isinstance(value, list):
+        raise gl.vm.UserError("[LLM] duty_codes must be a list")
+    codes = []
+    for item in value:
+        if not isinstance(item, str) or item.strip().upper() not in DUTY_CODES:
+            raise gl.vm.UserError("[LLM] bad duty code")
+        code = item.strip().upper()
+        if code not in codes:
+            codes.append(code)
+    codes = [c for c in DUTY_CODES if c in codes]  # canonical order
+    if verdict == "CONDITIONAL" and not codes:
+        raise gl.vm.UserError("[LLM] CONDITIONAL requires duty_codes")
+    return codes
+
+
+def _duty_set(value) -> list:
+    """Canonical-order duty list from stored/leader data, [] if malformed."""
+    if not isinstance(value, list):
+        return []
+    present = {str(v).strip().upper() for v in value}
+    return [c for c in DUTY_CODES if c in present]
+
+
+def _canonical_assess_duties(codes: list, family: str, verdict: str) -> list:
+    """Deterministic normalization so leader/validator sets can match exactly."""
+    present = set(codes)
+    if family == "PUBLIC_DOMAIN" and verdict == "ALLOWED":
+        return []
+    if family == "NONCOMMERCIAL" and verdict == "FORBIDDEN":
+        return ["NONCOMMERCIAL_ONLY"]
+    if verdict != "CONDITIONAL":
+        return codes
+    if family == "STRONG_COPYLEFT":
+        out = {"NOTICE", "SOURCE_DISCLOSURE", "SAME_LICENSE",
+               "NO_ADDITIONAL_RESTRICTIONS"}
+        if "NETWORK_SOURCE_OFFER" in present:
+            out.add("NETWORK_SOURCE_OFFER")
+        return [c for c in DUTY_CODES if c in out]
+    if family == "WEAK_COPYLEFT":
+        return ["NOTICE", "FILE_LEVEL_SOURCE"]
+    if family == "PERMISSIVE":
+        out = present & {"NOTICE", "ATTRIBUTION", "PATENT_NOTICE",
+                         "TRADEMARK_RESTRICTION"}
+        out.add("NOTICE")
+        return [c for c in DUTY_CODES if c in out]
+    if family == "NONCOMMERCIAL":
+        return ["ATTRIBUTION", "NONCOMMERCIAL_ONLY"]
+    return codes
+
+
+def _canonical_compat_duties(codes: list, verdict: str) -> list:
+    if verdict != "CONDITIONAL":
+        return codes
+    present = set(codes)
+    if present & {"SOURCE_DISCLOSURE", "SAME_LICENSE", "NETWORK_SOURCE_OFFER"}:
+        out = {"NOTICE", "SOURCE_DISCLOSURE", "SAME_LICENSE",
+               "NO_ADDITIONAL_RESTRICTIONS"}
+        if "NETWORK_SOURCE_OFFER" in present:
+            out.add("NETWORK_SOURCE_OFFER")
+        if "FILE_LEVEL_SOURCE" in present:
+            out.add("FILE_LEVEL_SOURCE")
+        return [c for c in DUTY_CODES if c in out]
+    if "FILE_LEVEL_SOURCE" in present:
+        return ["NOTICE", "FILE_LEVEL_SOURCE"]
+    return codes
+
+
 def _clean_risk(value) -> int:
     if not isinstance(value, int) or isinstance(value, bool):
         return 50
@@ -193,7 +304,7 @@ def _assess(name: str, urls: list, intended_use: str) -> dict:
     fetched = [p for p in pages if p["fetched"]]
     if not fetched:
         return {"family": "UNKNOWN", "verdict": "UNCLEAR", "risk": 90,
-                "obligations": [], "reason": "No license page could be fetched, so the terms cannot be checked.",
+                "duty_codes": [], "obligations": [], "reason": "No license page could be fetched, so the terms cannot be checked.",
                 "sources_fetched": 0}
     prompt = ASSESS_PROMPT.format(
         component=_data_json({"name": name, "intended_use": intended_use}),
@@ -210,6 +321,7 @@ def _assess(name: str, urls: list, intended_use: str) -> dict:
     if not isinstance(reason, str) or not reason.strip():
         raise gl.vm.UserError("[LLM] missing reason")
     return {"family": family, "verdict": verdict, "risk": _clean_risk(answer.get("risk")),
+            "duty_codes": _canonical_assess_duties(_clean_duty_codes(answer.get("duty_codes"), verdict), family, verdict),
             "obligations": _clean_list(answer.get("obligations")),
             "reason": reason[:MAX_TEXT_BYTES], "sources_fetched": len(fetched)}
 
@@ -222,7 +334,7 @@ def _compat(a: dict, b: dict, distribution: str) -> dict:
                       "text": page["text"], "fetched": page["fetched"]})
     fetched = [p for p in pages if p["fetched"]]
     if len(fetched) < 2:
-        return {"verdict": "UNCLEAR", "risk": 90, "obligations": [], "conflicts": [],
+        return {"verdict": "UNCLEAR", "risk": 90, "duty_codes": [], "obligations": [], "conflicts": [],
                 "reason": "At least one license page could not be fetched, so compatibility cannot be checked.",
                 "sources_fetched": len(fetched)}
     prompt = COMPAT_PROMPT.format(
@@ -238,6 +350,7 @@ def _compat(a: dict, b: dict, distribution: str) -> dict:
     if not isinstance(reason, str) or not reason.strip():
         raise gl.vm.UserError("[LLM] missing reason")
     return {"verdict": verdict, "risk": _clean_risk(answer.get("risk")),
+            "duty_codes": _canonical_compat_duties(_clean_duty_codes(answer.get("duty_codes"), verdict), verdict),
             "obligations": _clean_list(answer.get("obligations")),
             "conflicts": _clean_list(answer.get("conflicts")),
             "reason": reason[:MAX_TEXT_BYTES], "sources_fetched": len(fetched)}
@@ -276,6 +389,7 @@ class LicenseLens(gl.contract.Contract):
             "name": name.strip(), "license_url": url, "intended_use": use,
             "status": "ASSESSED", "family": result["family"],
             "verdict": result["verdict"], "risk": result["risk"],
+            "duty_codes": result["duty_codes"],
             "obligations": result["obligations"], "reasoning": result["reason"],
             "sources_fetched": result["sources_fetched"],
             "created_at": _now(), "challenge": None,
@@ -303,6 +417,7 @@ class LicenseLens(gl.contract.Contract):
             "assessment_a": int(assessment_a), "assessment_b": int(assessment_b),
             "name_a": a["name"], "name_b": b["name"], "distribution": dist,
             "verdict": result["verdict"], "risk": result["risk"],
+            "duty_codes": result["duty_codes"],
             "obligations": result["obligations"], "conflicts": result["conflicts"],
             "reasoning": result["reason"], "sources_fetched": result["sources_fetched"],
             "created_at": _now(),
@@ -334,7 +449,8 @@ class LicenseLens(gl.contract.Contract):
         record.update({
             "status": "CHALLENGE_UPHELD" if flipped else "CHALLENGE_REJECTED",
             "family": result["family"], "verdict": result["verdict"],
-            "risk": result["risk"], "obligations": result["obligations"],
+            "risk": result["risk"], "duty_codes": result["duty_codes"],
+            "obligations": result["obligations"],
             "reasoning": result["reason"], "sources_fetched": result["sources_fetched"],
         })
         self.assessments[str(int(assessment_id))] = json.dumps(record)
@@ -394,8 +510,12 @@ class LicenseLens(gl.contract.Contract):
                 return False
             if not isinstance(theirs, dict) or theirs.get("verdict") not in VERDICTS:
                 return False
+            # Exact canonical duty-set agreement: a CONDITIONAL (or any)
+            # result is stored only if validator reproduced every duty,
+            # e.g. SOURCE_DISCLOSURE cannot be dropped to notice-only.
             return (theirs["verdict"] == mine["verdict"]
                     and theirs.get("family") == mine["family"]
+                    and (mine["verdict"] != "CONDITIONAL" or _duty_set(theirs.get("duty_codes")) == mine["duty_codes"])
                     and abs(int(theirs.get("risk", 50)) - mine["risk"]) <= 25)
 
         return gl.vm.run_nondet(leader, agree)
@@ -417,7 +537,10 @@ class LicenseLens(gl.contract.Contract):
                 return False
             if not isinstance(theirs, dict) or theirs.get("verdict") not in COMPAT_VERDICTS:
                 return False
+            # Exact canonical duty-set agreement before storing, in
+            # particular for CONDITIONAL compatibility results.
             return (theirs["verdict"] == mine["verdict"]
+                    and (mine["verdict"] != "CONDITIONAL" or _duty_set(theirs.get("duty_codes")) == mine["duty_codes"])
                     and abs(int(theirs.get("risk", 50)) - mine["risk"]) <= 25)
 
         return gl.vm.run_nondet(leader, agree)
