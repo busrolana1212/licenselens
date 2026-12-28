@@ -28,7 +28,8 @@ LicenseLens answers both questions on-chain:
 
 Every verdict is produced inside a non-deterministic block and validators
 must independently reproduce it (same verdict and family, risk within 25
-points, and, for CONDITIONAL, the exact same canonical duty-code set)
+points, and the exact same canonical duty-code list for EVERY verdict,
+including COMPATIBLE and ALLOWED)
 so no single model run decides. In particular a CONDITIONAL result is
 never stored unless leader and validator agree on every distribution duty:
 free-text obligations are explanatory only, while duty_codes (NOTICE,
@@ -108,7 +109,7 @@ Canonical duty codes (duty_codes): choose EVERY code that applies, no synonyms, 
 - TRADEMARK_RESTRICTION: no trademark rights / restricted name use.
 - NONCOMMERCIAL_ONLY: use/distribution must remain noncommercial.
 - NO_ADDITIONAL_RESTRICTIONS: must not impose further restrictions on recipients.
-Rules: CONDITIONAL requires a non-empty duty_codes list containing every material duty. Use these canonical sets exactly, so validators can reproduce them:
+Rules: CONDITIONAL requires a non-empty duty_codes list containing every material duty. ALLOWED for a notice-bearing permissive license must still list its notice duties (e.g. [NOTICE]); [] is only for public-domain/no-duty terms. Validators compare the exact duty_codes list for every verdict, so omitting NOTICE disagrees. Use these canonical sets exactly, so validators can reproduce them:
 - MIT/BSD/ISC permissive: [NOTICE].
 - Apache-2.0: [NOTICE, ATTRIBUTION, PATENT_NOTICE, TRADEMARK_RESTRICTION].
 - GPL strong copyleft distribution: [NOTICE, SOURCE_DISCLOSURE, SAME_LICENSE, NO_ADDITIONAL_RESTRICTIONS]. Do NOT add PATENT_NOTICE, TRADEMARK_RESTRICTION, ATTRIBUTION, or FILE_LEVEL_SOURCE for GPL/AGPL.
@@ -142,12 +143,14 @@ Verdicts:
 
 Canonical duty codes (duty_codes): choose EVERY code that applies to the combined distribution, no synonyms, no duplicates:
 - NOTICE, ATTRIBUTION, SOURCE_DISCLOSURE, SAME_LICENSE, NETWORK_SOURCE_OFFER, FILE_LEVEL_SOURCE, PATENT_NOTICE, TRADEMARK_RESTRICTION, NONCOMMERCIAL_ONLY, NO_ADDITIONAL_RESTRICTIONS (same meanings as standard license duties).
-Rules: CONDITIONAL requires a non-empty duty_codes list containing every material merged duty. If either license requires source disclosure for this distribution, SOURCE_DISCLOSURE is mandatory; a notice-only answer is wrong. Use canonical sets exactly:
-- Pair containing GPL distributed together: [NOTICE, SOURCE_DISCLOSURE, SAME_LICENSE, NO_ADDITIONAL_RESTRICTIONS].
+Rules: CONDITIONAL requires a non-empty duty_codes list containing every material merged duty. COMPATIBLE must also list every surviving notice duty: a notice-bearing pair is COMPATIBLE with duty_codes [NOTICE] (or the fuller canonical set below), never COMPATIBLE with []. [] is only for a pair with genuinely no duties (e.g. both public domain). Validators compare the exact duty_codes list for every verdict including COMPATIBLE, so leader [] against validator [NOTICE] is disagreement and is never stored. If either license requires source disclosure for this distribution, SOURCE_DISCLOSURE is mandatory and the verdict is CONDITIONAL; a notice-only answer is wrong. Use canonical sets exactly:
+- Permissive notice-only pair (e.g. MIT + MIT/BSD): COMPATIBLE [NOTICE].
+- Pair containing GPL distributed together: CONDITIONAL [NOTICE, SOURCE_DISCLOSURE, SAME_LICENSE, NO_ADDITIONAL_RESTRICTIONS].
 - Pair containing AGPL network use: add NETWORK_SOURCE_OFFER to the GPL set.
 - Weak-copyleft-only pair: [NOTICE, FILE_LEVEL_SOURCE].
 - Apache-2.0 in a permissive pair: [NOTICE, ATTRIBUTION, PATENT_NOTICE, TRADEMARK_RESTRICTION].
-Do NOT add PATENT_NOTICE/TRADEMARK_RESTRICTION/ATTRIBUTION for GPL/AGPL/MPL duties. The free-text obligations must explain exactly the duty_codes chosen, no extra or missing duties.
+- Both public domain / no-duty pair: COMPATIBLE [].
+Do NOT add PATENT_NOTICE/TRADEMARK_RESTRICTION/ATTRIBUTION for GPL/AGPL/MPL duties themselves; those codes appear only when a permissive component (e.g. Apache-2.0) in the pair carries them, and then they survive the merge. The free-text obligations must explain exactly the duty_codes chosen, no extra or missing duties.
 
 Reply with JSON only, no other text:
 {{"verdict": "COMPATIBLE" | "CONDITIONAL" | "INCOMPATIBLE" | "UNCLEAR", "risk": 0-100, "duty_codes": ["NOTICE"], "obligations": ["short merged duty", "..."], "conflicts": ["short conflict point", "..."], "reason": "one or two sentences citing both licenses"}}"""
@@ -234,11 +237,24 @@ def _duty_set(value) -> list:
     return [c for c in DUTY_CODES if c in present]
 
 
+MATERIAL_DUTIES = {"SOURCE_DISCLOSURE", "SAME_LICENSE", "NETWORK_SOURCE_OFFER",
+                   "FILE_LEVEL_SOURCE", "NONCOMMERCIAL_ONLY"}
+
+
 def _canonical_assess_duties(codes: list, family: str, verdict: str) -> list:
     """Deterministic normalization so leader/validator sets can match exactly."""
     present = set(codes)
+    if verdict == "UNCLEAR":
+        return []  # no duty is asserted when the terms cannot be settled
     if family == "PUBLIC_DOMAIN" and verdict == "ALLOWED":
         return []
+    if verdict == "ALLOWED" and family == "NONCOMMERCIAL":
+        return ["ATTRIBUTION", "NONCOMMERCIAL_ONLY"]
+    if verdict == "ALLOWED" and family == "PERMISSIVE":
+        out = present & {"NOTICE", "ATTRIBUTION", "PATENT_NOTICE",
+                         "TRADEMARK_RESTRICTION"}
+        out.add("NOTICE")
+        return [c for c in DUTY_CODES if c in out]
     if family == "NONCOMMERCIAL" and verdict == "FORBIDDEN":
         return ["NONCOMMERCIAL_ONLY"]
     if verdict != "CONDITIONAL":
@@ -262,19 +278,33 @@ def _canonical_assess_duties(codes: list, family: str, verdict: str) -> list:
 
 
 def _canonical_compat_duties(codes: list, verdict: str) -> list:
-    if verdict != "CONDITIONAL":
+    # Normalize COMPATIBLE exactly like CONDITIONAL: a notice-bearing pair
+    # carries its canonical merged duties in the stored record, and the
+    # equivalence check below compares that list for every verdict, so a
+    # leader COMPATIBLE [] can never pass a validator COMPATIBLE [NOTICE].
+    if verdict in ("INCOMPATIBLE", "UNCLEAR"):
+        return []  # conflicts/reason carry the explanation; no merged duties
+    if verdict not in ("CONDITIONAL", "COMPATIBLE"):
         return codes
     present = set(codes)
+    # Notice/attribution/patent/trademark duties of a permissive component
+    # survive any merge; canonicalization must never drop them.
+    extras = present & {"ATTRIBUTION", "PATENT_NOTICE", "TRADEMARK_RESTRICTION"}
     if present & {"SOURCE_DISCLOSURE", "SAME_LICENSE", "NETWORK_SOURCE_OFFER"}:
         out = {"NOTICE", "SOURCE_DISCLOSURE", "SAME_LICENSE",
-               "NO_ADDITIONAL_RESTRICTIONS"}
+               "NO_ADDITIONAL_RESTRICTIONS"} | extras
         if "NETWORK_SOURCE_OFFER" in present:
             out.add("NETWORK_SOURCE_OFFER")
         if "FILE_LEVEL_SOURCE" in present:
             out.add("FILE_LEVEL_SOURCE")
         return [c for c in DUTY_CODES if c in out]
     if "FILE_LEVEL_SOURCE" in present:
-        return ["NOTICE", "FILE_LEVEL_SOURCE"]
+        out = {"NOTICE", "FILE_LEVEL_SOURCE"} | extras
+        return [c for c in DUTY_CODES if c in out]
+    if verdict == "COMPATIBLE":
+        out = present & {"NOTICE", "ATTRIBUTION", "PATENT_NOTICE",
+                         "TRADEMARK_RESTRICTION", "NONCOMMERCIAL_ONLY"}
+        return [c for c in DUTY_CODES if c in out]
     return codes
 
 
@@ -320,8 +350,13 @@ def _assess(name: str, urls: list, intended_use: str) -> dict:
         raise gl.vm.UserError("[LLM] bad verdict value")
     if not isinstance(reason, str) or not reason.strip():
         raise gl.vm.UserError("[LLM] missing reason")
+    codes = _clean_duty_codes(answer.get("duty_codes"), verdict)
+    # Deterministic verdict floor: material duties can never ride on an
+    # ALLOWED verdict; both leader and validator apply the same upgrade.
+    if verdict == "ALLOWED" and set(codes) & MATERIAL_DUTIES:
+        verdict = "CONDITIONAL"
     return {"family": family, "verdict": verdict, "risk": _clean_risk(answer.get("risk")),
-            "duty_codes": _canonical_assess_duties(_clean_duty_codes(answer.get("duty_codes"), verdict), family, verdict),
+            "duty_codes": _canonical_assess_duties(codes, family, verdict),
             "obligations": _clean_list(answer.get("obligations")),
             "reason": reason[:MAX_TEXT_BYTES], "sources_fetched": len(fetched)}
 
@@ -349,8 +384,23 @@ def _compat(a: dict, b: dict, distribution: str) -> dict:
         raise gl.vm.UserError("[LLM] bad compatibility verdict")
     if not isinstance(reason, str) or not reason.strip():
         raise gl.vm.UserError("[LLM] missing reason")
+    codes = _clean_duty_codes(answer.get("duty_codes"), verdict)
+    if verdict in ("COMPATIBLE", "CONDITIONAL"):
+        # Deterministic merged-duty floor: duties already stored on either
+        # component assessment survive the merge even if a model run omits
+        # them, so a notice-bearing pair can never store COMPATIBLE [].
+        merged = set(codes)
+        for record in (a, b):
+            merged.update(_duty_set(record.get("duty_codes")))
+        codes = [c for c in DUTY_CODES if c in merged]
+        # Material merged duties make the pair CONDITIONAL, never a bare
+        # COMPATIBLE; leader and validator apply the identical upgrade.
+        if verdict == "COMPATIBLE" and set(codes) & MATERIAL_DUTIES:
+            verdict = "CONDITIONAL"
+        if verdict == "CONDITIONAL" and not codes:
+            raise gl.vm.UserError("[LLM] CONDITIONAL requires duty_codes")
     return {"verdict": verdict, "risk": _clean_risk(answer.get("risk")),
-            "duty_codes": _canonical_compat_duties(_clean_duty_codes(answer.get("duty_codes"), verdict), verdict),
+            "duty_codes": _canonical_compat_duties(codes, verdict),
             "obligations": _clean_list(answer.get("obligations")),
             "conflicts": _clean_list(answer.get("conflicts")),
             "reason": reason[:MAX_TEXT_BYTES], "sources_fetched": len(fetched)}
@@ -445,6 +495,7 @@ class LicenseLens(gl.contract.Contract):
             "previous_verdict": old_verdict, "new_verdict": result["verdict"],
             "upheld": flipped, "challenged_at": _now(),
             "reasoning": result["reason"], "risk": result["risk"],
+            "duty_codes": result["duty_codes"],
         }
         record.update({
             "status": "CHALLENGE_UPHELD" if flipped else "CHALLENGE_REJECTED",
@@ -510,12 +561,13 @@ class LicenseLens(gl.contract.Contract):
                 return False
             if not isinstance(theirs, dict) or theirs.get("verdict") not in VERDICTS:
                 return False
-            # Exact canonical duty-set agreement: a CONDITIONAL (or any)
-            # result is stored only if validator reproduced every duty,
-            # e.g. SOURCE_DISCLOSURE cannot be dropped to notice-only.
+            # Exact canonical duty-list agreement for EVERY verdict
+            # (ALLOWED/CONDITIONAL/FORBIDDEN/UNCLEAR): stored only if the
+            # validator reproduced every duty, e.g. SOURCE_DISCLOSURE
+            # cannot be dropped to notice-only and NOTICE cannot vanish.
             return (theirs["verdict"] == mine["verdict"]
                     and theirs.get("family") == mine["family"]
-                    and (mine["verdict"] != "CONDITIONAL" or _duty_set(theirs.get("duty_codes")) == mine["duty_codes"])
+                    and theirs.get("duty_codes") == mine["duty_codes"]
                     and abs(int(theirs.get("risk", 50)) - mine["risk"]) <= 25)
 
         return gl.vm.run_nondet(leader, agree)
@@ -537,10 +589,12 @@ class LicenseLens(gl.contract.Contract):
                 return False
             if not isinstance(theirs, dict) or theirs.get("verdict") not in COMPAT_VERDICTS:
                 return False
-            # Exact canonical duty-set agreement before storing, in
-            # particular for CONDITIONAL compatibility results.
+            # Exact canonical duty-list agreement before storing for
+            # COMPATIBLE as well as CONDITIONAL (and every other verdict):
+            # leader COMPATIBLE [] vs validator COMPATIBLE [NOTICE] at the
+            # same risk is disagreement, never a stored merged result.
             return (theirs["verdict"] == mine["verdict"]
-                    and (mine["verdict"] != "CONDITIONAL" or _duty_set(theirs.get("duty_codes")) == mine["duty_codes"])
+                    and theirs.get("duty_codes") == mine["duty_codes"]
                     and abs(int(theirs.get("risk", 50)) - mine["risk"]) <= 25)
 
         return gl.vm.run_nondet(leader, agree)
