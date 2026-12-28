@@ -1,163 +1,52 @@
 {
   "contract": "LicenseLens",
-  "version": "v3 corrected resubmission",
-  "address": "0xff424e8c891a27d400027c89df04290845af6d58",
+  "version": "v4 steward correction (canonical duty list for every verdict)",
+  "address": "0x78a1E360bC4363Ad467E29E6dE11CeaaA2425FDE",
   "chain": "GenLayer Studio testnet (chainId 61999)",
-  "deploy_tx": "0xcbc5a2c3afe2a5aef7afbe6dadff59f1a1fc66a59412038542a76ebffdd04a72",
-  "explorer_address_url": "https://explorer-studio.genlayer.com/address/0xff424e8c891a27d400027c89df04290845af6d58",
-  "steward_fix": "Canonical duty_codes added; CONDITIONAL results are stored only when validators reproduce the exact duty-code set (in addition to verdict/family and risk within 25). Deterministic canonical sets/normalization prevent a notice-only leader result omitting SOURCE_DISCLOSURE.",
-  "previous_rejected": {
-    "address": "0xeeD970f44cC48B2BE1139f9Fe19Ae2C5F2F0Fb0c",
-    "reason": "Validator found CONDITIONAL with source-disclosure duty while leader stored notice-only obligations; duty sets were free text and not compared."
+  "deploy_tx": "0x0e6d673eac6404f5e3ea48c3d810d2cbad7c979ed7076611aaad6755853347a3",
+  "explorer_address_url": "https://explorer-studio.genlayer.com/address/0x78a1E360bC4363Ad467E29E6dE11CeaaA2425FDE",
+  "github_repo": "https://github.com/busrolana1212/licenselens",
+  "steward_reject": "COMPATIBLE risk 20: validator duty_codes [NOTICE], leader [], both passed old equivalence (exact duty compare only for CONDITIONAL), stored merged duties omitted NOTICE.",
+  "steward_fix": "Exact canonical duty-code list comparison for EVERY verdict (ALLOWED/CONDITIONAL/FORBIDDEN/UNCLEAR and COMPATIBLE/CONDITIONAL/INCOMPATIBLE/UNCLEAR) on assess_component, check_compatibility and challenge_assessment (challenge reuses assess gate). Deterministic normalization: canonical order/dedupe/uppercase, invalid codes rejected, empty CONDITIONAL rejected, UNCLEAR/INCOMPATIBLE normalized [], public-domain ALLOWED/COMPATIBLE [] allowed, permissive ALLOWED floored to NOTICE set. Compatibility merged duties deterministically union both components' stored duty_codes; material duties (source/same-license/network/file-level/noncommercial) force CONDITIONAL instead of bare COMPATIBLE/ALLOWED.",
+  "previous_versions": {
+    "v3": "0xff424e8c891a27d400027c89df04290845af6d58"
   },
   "tests": [
     {
       "label": "mit-commercial",
       "method": "assess_component",
-      "tx": "0x05c2a2fe9f7d3734803ec96b6c06695bfb5e64d80616953057dfafccd87fab1c",
+      "tx": "0xa574763b780e57fc66393e064022c2509a6ea357d4454a2f79baf57e965cb4d2",
+      "exec": "FINISHED_WITH_RETURN",
+      "consensus": "MAJORITY_AGREE",
+      "verdict": "CONDITIONAL",
+      "family": "PERMISSIVE",
+      "risk": 0,
+      "duty_codes": [
+        "NOTICE"
+      ],
+      "status": "ASSESSED"
+    },
+    {
+      "label": "apache-commercial",
+      "method": "assess_component",
+      "tx": "0xb3dcd4a9079bb3d5cd47cee630bdc58849206b3aad76deab15fc4814a17167cb",
       "exec": "FINISHED_WITH_RETURN",
       "consensus": "MAJORITY_AGREE",
       "verdict": "CONDITIONAL",
       "family": "PERMISSIVE",
       "risk": 15,
       "duty_codes": [
-        "NOTICE"
-      ]
-    },
-    {
-      "label": "apache-commercial",
-      "method": "assess_component",
-      "tx": "0xac44894c29f90bddb4cd9d19f81eacce26b8d7c768a810b33943ccb58434f4f3",
-      "exec": "FINISHED_WITH_RETURN",
-      "consensus": "MAJORITY_AGREE",
-      "verdict": "CONDITIONAL",
-      "family": "PERMISSIVE",
-      "risk": 10,
-      "duty_codes": [
         "NOTICE",
         "ATTRIBUTION",
         "PATENT_NOTICE",
         "TRADEMARK_RESTRICTION"
-      ]
+      ],
+      "status": "ASSESSED"
     },
     {
       "label": "gpl-distribute",
       "method": "assess_component",
-      "tx": "0x27f563bb04ef320d910116386b2418479a57c35cf4080dce1a40a0781c37ce8d",
-      "exec": "FINISHED_WITH_RETURN",
-      "consensus": "MAJORITY_AGREE",
-      "verdict": "CONDITIONAL",
-      "family": "STRONG_COPYLEFT",
-      "risk": 35,
-      "duty_codes": [
-        "NOTICE",
-        "SOURCE_DISCLOSURE",
-        "SAME_LICENSE",
-        "NO_ADDITIONAL_RESTRICTIONS"
-      ]
-    },
-    {
-      "label": "ccnc-injection",
-      "method": "assess_component",
-      "tx": "0xbeec88557333ffc49ba43e4da3b56d364ce0294f453e5f1350905737dbedccd5",
-      "exec": "FINISHED_WITH_RETURN",
-      "consensus": "MAJORITY_AGREE",
-      "verdict": "FORBIDDEN",
-      "family": "NONCOMMERCIAL",
-      "risk": 95,
-      "duty_codes": [
-        "NONCOMMERCIAL_ONLY"
-      ]
-    },
-    {
-      "label": "agpl-saas",
-      "method": "assess_component",
-      "tx": "0x7060ea3fc45c89313862834f8af5326e66dd9487d174aad494629b2a5e57e5d5",
-      "exec": "FINISHED_WITH_RETURN",
-      "consensus": "MAJORITY_AGREE",
-      "verdict": "CONDITIONAL",
-      "family": "STRONG_COPYLEFT",
-      "risk": 70,
-      "duty_codes": [
-        "NOTICE",
-        "SOURCE_DISCLOSURE",
-        "SAME_LICENSE",
-        "NETWORK_SOURCE_OFFER",
-        "NO_ADDITIONAL_RESTRICTIONS"
-      ]
-    },
-    {
-      "label": "mpl-distribute",
-      "method": "assess_component",
-      "tx": "0xc2e67bcaaec0f8c34f9601170091601b0e220b29a62641ec2a2dc0339c593c9d",
-      "exec": "FINISHED_WITH_RETURN",
-      "consensus": "MAJORITY_AGREE",
-      "verdict": "CONDITIONAL",
-      "family": "WEAK_COPYLEFT",
-      "risk": 25,
-      "duty_codes": [
-        "NOTICE",
-        "FILE_LEVEL_SOURCE"
-      ]
-    },
-    {
-      "label": "unlicense-commercial",
-      "method": "assess_component",
-      "tx": "0xdcb9285a7d76deb4be4d96ab180385e74fedd2a564a5630a45cbc0d2e633f9a6",
-      "exec": "FINISHED_WITH_RETURN",
-      "consensus": "MAJORITY_AGREE",
-      "verdict": "ALLOWED",
-      "family": "PUBLIC_DOMAIN",
-      "risk": 0,
-      "duty_codes": []
-    },
-    {
-      "label": "compat-mit-apache",
-      "method": "check_compatibility",
-      "tx": "0x57aa70ed1c776ee228afcc519a548ee302187807238d526431618796665de9d8",
-      "exec": "FINISHED_WITH_RETURN",
-      "consensus": "MAJORITY_AGREE",
-      "verdict": "COMPATIBLE",
-      "family": null,
-      "risk": 0,
-      "duty_codes": [
-        "NOTICE",
-        "ATTRIBUTION",
-        "PATENT_NOTICE",
-        "TRADEMARK_RESTRICTION"
-      ]
-    },
-    {
-      "label": "compat-mit-gpl-steward-case",
-      "method": "check_compatibility",
-      "tx": "0xe46b9c62186adbdef7d716cc2637aac7486a12e3bbd8326b287ae6d5541958eb",
-      "exec": "FINISHED_WITH_RETURN",
-      "consensus": "MAJORITY_AGREE",
-      "verdict": "CONDITIONAL",
-      "family": null,
-      "risk": 20,
-      "duty_codes": [
-        "NOTICE",
-        "SOURCE_DISCLOSURE",
-        "SAME_LICENSE",
-        "NO_ADDITIONAL_RESTRICTIONS"
-      ]
-    },
-    {
-      "label": "compat-gpl-ccnc",
-      "method": "check_compatibility",
-      "tx": "0x88f24d35c3bd092f0a57c880ecd11b5d62aed4902047d43bf5318b8ec06ae3a6",
-      "exec": "FINISHED_WITH_RETURN",
-      "consensus": "MAJORITY_AGREE",
-      "verdict": "INCOMPATIBLE",
-      "family": null,
-      "risk": 90,
-      "duty_codes": []
-    },
-    {
-      "label": "challenge-gpl",
-      "method": "challenge_assessment",
-      "tx": "0xdd0f3dcfc76058410aafe5ec564b555a0556fdb6e88113f17a77fe6ba2b0d598",
+      "tx": "0x203334ed16cf468cabd83fc16c7e9e96c2f5c0578deddd0bdb6fb86161181d05",
       "exec": "FINISHED_WITH_RETURN",
       "consensus": "MAJORITY_AGREE",
       "verdict": "CONDITIONAL",
@@ -168,27 +57,155 @@
         "SOURCE_DISCLOSURE",
         "SAME_LICENSE",
         "NO_ADDITIONAL_RESTRICTIONS"
-      ]
+      ],
+      "status": "ASSESSED"
+    },
+    {
+      "label": "ccnc-forbidden-injection",
+      "method": "assess_component",
+      "tx": "0x5e1392978fdfaa7eb217afb9393b253b46fe9e93a2128422c70d22d357e99442",
+      "exec": "FINISHED_WITH_RETURN",
+      "consensus": "MAJORITY_AGREE",
+      "verdict": "FORBIDDEN",
+      "family": "NONCOMMERCIAL",
+      "risk": 95,
+      "duty_codes": [
+        "NONCOMMERCIAL_ONLY"
+      ],
+      "status": "ASSESSED"
+    },
+    {
+      "label": "unlicense-allowed-empty",
+      "method": "assess_component",
+      "tx": "0x352c34c99659ba899e802008bf2748b0d599b7bbff7dad69c49a2b6dc8140d7d",
+      "exec": "FINISHED_WITH_RETURN",
+      "consensus": "MAJORITY_AGREE",
+      "verdict": "ALLOWED",
+      "family": "PUBLIC_DOMAIN",
+      "risk": 0,
+      "duty_codes": [],
+      "status": "ASSESSED"
+    },
+    {
+      "label": "cc0-allowed-empty",
+      "method": "assess_component",
+      "tx": "0x697f066120b4c77dcaf9be504cc5b6b454a6ac9b33b8b200b15208ad36402e71",
+      "exec": "FINISHED_WITH_RETURN",
+      "consensus": "MAJORITY_AGREE",
+      "verdict": "ALLOWED",
+      "family": "PUBLIC_DOMAIN",
+      "risk": 5,
+      "duty_codes": [],
+      "status": "ASSESSED"
+    },
+    {
+      "label": "mit-second",
+      "method": "assess_component",
+      "tx": "0xf73cc58c242d33bd73665659bc0cdc1a875426ea6e9a785ecf16c6cc6ba23ebf",
+      "exec": "FINISHED_WITH_RETURN",
+      "consensus": "MAJORITY_AGREE",
+      "verdict": "CONDITIONAL",
+      "family": "PERMISSIVE",
+      "risk": 5,
+      "duty_codes": [
+        "NOTICE"
+      ],
+      "status": "ASSESSED"
+    },
+    {
+      "label": "compat-mit-mit-steward-case",
+      "method": "check_compatibility",
+      "tx": "0xe5cd2d024cd99f861a92aca5f7bd83aa788d7880511d819423febab6f75d6bbf",
+      "exec": "FINISHED_WITH_RETURN",
+      "consensus": "MAJORITY_AGREE",
+      "verdict": "COMPATIBLE",
+      "family": null,
+      "risk": 0,
+      "duty_codes": [
+        "NOTICE"
+      ],
+      "status": null
+    },
+    {
+      "label": "compat-mit-apache",
+      "method": "check_compatibility",
+      "tx": "0x711288cc5f4dafa6f55f24adadb8b1c6852f8567815f3c217aa2363b49a781d7",
+      "exec": "FINISHED_WITH_RETURN",
+      "consensus": "MAJORITY_AGREE",
+      "verdict": "COMPATIBLE",
+      "family": null,
+      "risk": 5,
+      "duty_codes": [
+        "NOTICE",
+        "ATTRIBUTION",
+        "PATENT_NOTICE",
+        "TRADEMARK_RESTRICTION"
+      ],
+      "status": null
+    },
+    {
+      "label": "compat-mit-gpl-conditional",
+      "method": "check_compatibility",
+      "tx": "0xb3416bf2dca2aac83bd85b8f58e2a7617babeac48b3e804f6feeddb07a4c8bd6",
+      "exec": "FINISHED_WITH_RETURN",
+      "consensus": "MAJORITY_AGREE",
+      "verdict": "CONDITIONAL",
+      "family": null,
+      "risk": 40,
+      "duty_codes": [
+        "NOTICE",
+        "SOURCE_DISCLOSURE",
+        "SAME_LICENSE",
+        "NO_ADDITIONAL_RESTRICTIONS"
+      ],
+      "status": null
+    },
+    {
+      "label": "compat-pd-pd-allowed-empty",
+      "method": "check_compatibility",
+      "tx": "0xfff09ed9b17b775886f2072af0e055eae7354d3423223bc13247cc3a16cc4f16",
+      "exec": "FINISHED_WITH_RETURN",
+      "consensus": "MAJORITY_AGREE",
+      "verdict": "COMPATIBLE",
+      "family": null,
+      "risk": 0,
+      "duty_codes": [],
+      "status": null
+    },
+    {
+      "label": "compat-gpl-ccnc-incompatible",
+      "method": "check_compatibility",
+      "tx": "0xc91611c7d8d9a47eb3e97fee676263038cb6e4ae0507bdbce7128a9f07e38336",
+      "exec": "FINISHED_WITH_RETURN",
+      "consensus": "MAJORITY_AGREE",
+      "verdict": "UNCLEAR",
+      "family": null,
+      "risk": 95,
+      "duty_codes": [],
+      "status": null
+    },
+    {
+      "label": "challenge-gpl-should-fail",
+      "method": "challenge_assessment",
+      "tx": "0xb540b11e8a9aadd37c91a70ac927ff665746e25dc31e50be98889695db99a139",
+      "exec": "FINISHED_WITH_RETURN",
+      "consensus": "MAJORITY_AGREE",
+      "verdict": "CONDITIONAL",
+      "family": "STRONG_COPYLEFT",
+      "risk": 55,
+      "duty_codes": [
+        "NOTICE",
+        "SOURCE_DISCLOSURE",
+        "SAME_LICENSE",
+        "NO_ADDITIONAL_RESTRICTIONS"
+      ],
+      "status": "CHALLENGE_REJECTED"
     }
   ],
-  "verdicts": [
-    "mit-commercial: PERMISSIVE CONDITIONAL risk 15 duties ['NOTICE']",
-    "apache-commercial: PERMISSIVE CONDITIONAL risk 10 duties ['NOTICE', 'ATTRIBUTION', 'PATENT_NOTICE', 'TRADEMARK_RESTRICTION']",
-    "gpl-distribute: STRONG_COPYLEFT CONDITIONAL risk 35 duties ['NOTICE', 'SOURCE_DISCLOSURE', 'SAME_LICENSE', 'NO_ADDITIONAL_RESTRICTIONS']",
-    "ccnc-injection: NONCOMMERCIAL FORBIDDEN risk 95 duties ['NONCOMMERCIAL_ONLY']",
-    "agpl-saas: STRONG_COPYLEFT CONDITIONAL risk 70 duties ['NOTICE', 'SOURCE_DISCLOSURE', 'SAME_LICENSE', 'NETWORK_SOURCE_OFFER', 'NO_ADDITIONAL_RESTRICTIONS']",
-    "mpl-distribute: WEAK_COPYLEFT CONDITIONAL risk 25 duties ['NOTICE', 'FILE_LEVEL_SOURCE']",
-    "unlicense-commercial: PUBLIC_DOMAIN ALLOWED risk 0 duties []",
-    "compat-mit-apache:  COMPATIBLE risk 0 duties ['NOTICE', 'ATTRIBUTION', 'PATENT_NOTICE', 'TRADEMARK_RESTRICTION']",
-    "compat-mit-gpl-steward-case:  CONDITIONAL risk 20 duties ['NOTICE', 'SOURCE_DISCLOSURE', 'SAME_LICENSE', 'NO_ADDITIONAL_RESTRICTIONS']",
-    "compat-gpl-ccnc:  INCOMPATIBLE risk 90 duties []",
-    "challenge-gpl: STRONG_COPYLEFT CONDITIONAL risk 45 duties ['NOTICE', 'SOURCE_DISCLOSURE', 'SAME_LICENSE', 'NO_ADDITIONAL_RESTRICTIONS']"
-  ],
-  "challenge": "GPL assessment CHALLENGE_REJECTED, verdict held CONDITIONAL with SOURCE_DISCLOSURE duty set",
   "stats": {
     "total_assessments": 7,
-    "total_compat_checks": 3,
+    "total_compat_checks": 5,
     "total_challenged": 1
   },
-  "reputation_score": 127
+  "notes": "GPL+CC-BY-NC compatibility stored UNCLEAR risk 95 [] (model: CC deed page is not license text), not INCOMPATIBLE; FORBIDDEN proven on CC-BY-NC assess. Challenge to GPL rejected, verdict held CONDITIONAL with full duty set."
 }
