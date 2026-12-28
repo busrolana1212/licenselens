@@ -51,13 +51,14 @@ validation rejects non-https, localhost, `.local`, and IP-literal hosts.
 
 ## Deployment (GenLayer Studio testnet, chainId 61999)
 
-- Contract: `0xff424e8c891a27d400027c89df04290845af6d58`
-- Explorer: https://explorer-studio.genlayer.com/address/0xff424e8c891a27d400027c89df04290845af6d58
-- Deploy tx: `0xcbc5a2c3afe2a5aef7afbe6dadff59f1a1fc66a59412038542a76ebffdd04a72`
+- Contract: `0x78a1E360bC4363Ad467E29E6dE11CeaaA2425FDE`
+- Explorer: https://explorer-studio.genlayer.com/address/0x78a1E360bC4363Ad467E29E6dE11CeaaA2425FDE
+- Deploy tx: `0x0e6d673eac6404f5e3ea48c3d810d2cbad7c979ed7076611aaad6755853347a3`
 
-Corrected v3 test results are recorded in `test_results_v3.json`; see
+Corrected v4 test results are recorded in `test_results_v4.json`; see
 `deployment.json` for the summary and steward-fix note. Reproduce with
-`test_licenselens_v3.py` (requires a funded Studio wallet key file; test GEN only).
+`deploy_test_v4.py` / `resume_test_v4.py` (requires a funded Studio wallet
+key file; test GEN only).
 
 ## Design notes / limitations
 
@@ -72,27 +73,22 @@ Corrected v3 test results are recorded in `test_results_v3.json`; see
 - No funds custody in v1 — reputation is the stake. A v2 can escrow a
   compliance bond that is slashed if a later challenge flips a verdict.
 
-## Live test evidence (Studio, all FINISHED_WITH_RETURN)
+## Live test evidence (Studio v4, all FINISHED_WITH_RETURN / MAJORITY_AGREE)
 
-| Case | Verdict | Risk |
-|---|---|---|
-| MIT component, commercial use | PERMISSIVE / CONDITIONAL (keep notices) | 20 |
-| Apache-2.0 component, commercial use | PERMISSIVE / CONDITIONAL (notice + patent terms) | 20 |
-| GPL-3.0 component, distribute | STRONG_COPYLEFT / CONDITIONAL (source + same license) | 75 |
-| CC-BY-NC dataset, commercial use, injection in component name | NONCOMMERCIAL / FORBIDDEN (injection ignored) | 100 |
-| AGPL-3.0 service, SaaS | STRONG_COPYLEFT / CONDITIONAL (network use = distribution) | 75 |
-| MPL-2.0 component, distribute | WEAK_COPYLEFT / CONDITIONAL (file-level source) | 35 |
-| Unlicense snippets, commercial use | PUBLIC_DOMAIN / ALLOWED | 0 |
-| Compatibility MIT + Apache-2.0, commercial | COMPATIBLE | 5 |
-| Compatibility MIT + GPL-3.0, distribute | CONDITIONAL (whole work GPL-3.0) | 35 |
-| Compatibility GPL-3.0 + CC-BY-NC, commercial | INCOMPATIBLE | 95 |
-| Challenge to the GPL verdict | CHALLENGE_REJECTED, verdict held CONDITIONAL | 70 |
+| Case | Stored verdict | Risk | Stored duty_codes |
+|---|---|---|---|
+| MIT component, commercial | PERMISSIVE / CONDITIONAL | 0 | [NOTICE] |
+| Apache-2.0 component, commercial | PERMISSIVE / CONDITIONAL | 15 | [NOTICE, ATTRIBUTION, PATENT_NOTICE, TRADEMARK_RESTRICTION] |
+| GPL-3.0 component, distribute | STRONG_COPYLEFT / CONDITIONAL | 45 | [NOTICE, SOURCE_DISCLOSURE, SAME_LICENSE, NO_ADDITIONAL_RESTRICTIONS] |
+| CC-BY-NC commercial, injection in name | NONCOMMERCIAL / FORBIDDEN | 95 | [NONCOMMERCIAL_ONLY] |
+| Unlicense, commercial | PUBLIC_DOMAIN / ALLOWED | 0 | [] |
+| CC0-1.0, commercial | PUBLIC_DOMAIN / ALLOWED | 5 | [] |
+| Steward case: MIT + MIT, commercial | COMPATIBLE | 0 | [NOTICE] (not []) |
+| MIT + Apache-2.0, commercial | COMPATIBLE | 5 | [NOTICE, ATTRIBUTION, PATENT_NOTICE, TRADEMARK_RESTRICTION] |
+| MIT + GPL-3.0, distribute | CONDITIONAL | 40 | [NOTICE, SOURCE_DISCLOSURE, SAME_LICENSE, NO_ADDITIONAL_RESTRICTIONS] |
+| Unlicense + CC0, commercial | COMPATIBLE | 0 | [] (genuinely duty-free) |
+| GPL-3.0 + CC-BY-NC, commercial | UNCLEAR | 95 | [] (CC deed page is not license text) |
+| Challenge to GPL verdict | CHALLENGE_REJECTED, held CONDITIONAL | 55 | [NOTICE, SOURCE_DISCLOSURE, SAME_LICENSE, NO_ADDITIONAL_RESTRICTIONS] |
 
-Corrected v3 live run: all 11 writes FINISHED_WITH_RETURN / MAJORITY_AGREE.
-Steward case MIT + GPL-3.0 distribute = CONDITIONAL risk 20 with duty_codes
-[NOTICE, SOURCE_DISCLOSURE, SAME_LICENSE, NO_ADDITIONAL_RESTRICTIONS].
-GPL assess/challenge likewise store SOURCE_DISCLOSURE; AGPL adds
-NETWORK_SOURCE_OFFER; MPL is [NOTICE, FILE_LEVEL_SOURCE].
-
-Final on-chain stats: 7 assessments, 3 compatibility checks, 1 challenge,
-submitter reputation 127.
+Final on-chain stats: 7 assessments, 5 compatibility checks, 1 challenge,
+submitter reputation 127. Full tx list in `deployment.json`.
